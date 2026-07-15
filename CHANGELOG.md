@@ -6,6 +6,21 @@ All notable changes to `warchive`. Dates are absolute.
 
 ### Fixed
 
+- **A rotated storage key now self-heals instead of silently reading empty.** The
+  AES-OFB key is cached (in `.env` and process memory) and was used to decrypt
+  *without re-validation*. A WhatsApp re-link (new QR scan) rotates that key, after
+  which the stale key decrypts to garbage — page 1 loses the SQLite magic — and the
+  reader falls through to **0 messages** with no recovery, stuck until `.env` was
+  deleted by hand. `_load_pages` now validates the reconstruction (page-1 magic)
+  and, on failure, re-scans WhatsApp memory once for the current key (persisting it
+  to `.env`), raising a clear error only if decryption still fails. Routine session/
+  token refreshes don't rotate the key and were never affected.
+- **In-progress syncs settle before a snapshot is taken.** After an update/re-link
+  or a large history re-sync, messages stream into the store over several seconds.
+  A rebuild could capture a mid-stream partial count. `_build_mirror` now waits
+  (bounded, `_SETTLE_MAX_WAIT_S`) for the reconstructed message count to stop
+  growing before building; a quiescent store (WAL untouched for `_SETTLE_QUIET_S`)
+  skips the wait entirely, so steady-state rebuilds add no latency.
 - **Forced rebuilds now re-read the live source instead of a stale cache.**
   `wa_search` caches the decrypted DB pages and the contacts/phone map in module
   globals, re-reading only when the cache is `None`. In a long-running process

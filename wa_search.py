@@ -16,7 +16,7 @@ Usage:
   wa_search.py --dump-key          # print recovered DB key and exit
 """
 
-import argparse, csv, ctypes, datetime, difflib, html, io, json, math, os, re, sqlite3, struct, sys
+import argparse, csv, ctypes, datetime, difflib, html, io, json, math, os, re, sqlite3, struct, sys, time
 
 try:
     from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
@@ -313,6 +313,14 @@ def find_db_key(db_path, verbose=False):
 def _decrypt_page(key, pgno, page):
     iv = struct.pack("<I", pgno) + bytes(page[-12:])
     return Cipher(algorithms.AES(key), OFB(iv)).decryptor().update(page)
+
+
+def _reconstruction_valid(reconstructed):
+    """True if a (pages, db_size) reconstruction decrypted correctly — i.e. page 1
+    carries the SQLite header magic. A wrong (e.g. rotated) key fails this."""
+    pages = reconstructed[0] if reconstructed else None
+    p1 = pages.get(1) if pages else None
+    return bool(p1) and bytes(p1[:16]) == SQLITE_MAGIC
 
 
 def _reconstruct_pages(key, db_src, wal_src):
@@ -648,6 +656,24 @@ def _load_pages(session_dir, verbose=False, need_contacts_key=False):
         if verbose:
             print("[*] Reconstructing genericStorage.db pages...", file=sys.stderr)
         _cached_pages = _reconstruct_pages(_cached_key, gs_db, gs_wal)
+
+        # The key may be stale: a WhatsApp re-link (new QR scan) rotates the local
+        # storage key, but ours came from .env / a prior scan and is used to decrypt
+        # WITHOUT re-validation. A wrong key silently yields garbage — page 1 won't
+        # carry the SQLite magic — which downstream reads as 0 messages. Detect that
+        # and re-scan WhatsApp memory once for the current key (find_db_key validates
+        # against the magic itself, so a fresh scan is either correct or raises).
+        if not _reconstruction_valid(_cached_pages):
+            if verbose:
+                print("[*] Cached key no longer decrypts genericStorage.db — "
+                      "re-scanning WhatsApp memory for a rotated key...", file=sys.stderr)
+            _cached_key = find_db_key(gs_db, verbose=verbose)
+            _save_env()
+            _cached_pages = _reconstruct_pages(_cached_key, gs_db, gs_wal)
+            if not _reconstruction_valid(_cached_pages):
+                raise RuntimeError(
+                    "genericStorage.db did not decrypt even after re-scanning for "
+                    "the key — is WhatsApp Desktop fully loaded with chats open?")
 
     return _cached_pages[0], _cached_pages[1]
 
@@ -1123,8 +1149,59 @@ def _refresh_fromme_cache(verbose=False):
     return _cached_fromme
 
 
+# Settle tuning: right after a WhatsApp update/re-link, or during a large history
+# re-sync, messages stream into the store over seconds. A rebuild that lands
+# mid-stream would snapshot a partial count. Before building, if the source is
+# still growing we poll the reconstructed message count until it holds steady, so
+# the mirror reflects a settled state. A quiescent source skips the wait entirely.
+_SETTLE_MAX_WAIT_S = 8.0    # cap total time spent waiting for a sync to settle
+_SETTLE_QUIET_S    = 2.0    # WAL untouched this long ⇒ source idle, don't wait
+_SETTLE_POLL_S     = 0.6    # gap between message-count samples
+
+
+def _wait_for_settle(session_dir, verbose=False):
+    """Bounded wait for an in-progress message sync to settle before a rebuild.
+
+    Cheap gate first: if the genericStorage WAL hasn't been written for
+    _SETTLE_QUIET_S, the store is idle and we return immediately (the common
+    case, zero added latency). Otherwise the count is sampled every _SETTLE_POLL_S
+    until it stops growing across one interval, or _SETTLE_MAX_WAIT_S elapses.
+    Leaves _cached_pages cleared so the caller's real build re-reads fresh."""
+    global _cached_pages
+    wal = os.path.join(session_dir, "genericStorage.db-wal")
+    try:
+        if time.time() - os.path.getmtime(wal) >= _SETTLE_QUIET_S:
+            return                                   # source idle — nothing streaming
+    except OSError:
+        return
+
+    deadline = time.monotonic() + _SETTLE_MAX_WAIT_S
+    last = None
+    while time.monotonic() < deadline:
+        _cached_pages = None                         # force a fresh read each sample
+        try:
+            pages, size = _load_pages(session_dir, verbose=False)
+        except RuntimeError:
+            break                                    # key/decrypt issue — let the build surface it
+        n = sum(1 for _ in _traverse_table(pages, size,
+                                           _get_message_root_page(pages), _MSG_COLS))
+        if n == last:
+            break                                    # count held steady ⇒ settled
+        if verbose:
+            print(f"[mirror] source still streaming ({n} messages); waiting to settle...",
+                  file=sys.stderr)
+        last = n
+        time.sleep(_SETTLE_POLL_S)
+    _cached_pages = None                             # the real build must re-read
+    return
+
+
 def _build_mirror(session_dir, verbose=False):
     """(Re)build the plaintext mirror from the encrypted source. Needs WhatsApp running."""
+    # If a sync is actively streaming messages in, wait (bounded) for it to settle
+    # so we don't snapshot a mid-stream partial count.
+    _wait_for_settle(session_dir, verbose=verbose)
+
     # A rebuild must re-read the LIVE encrypted source. In a long-running process
     # (notably the MCP server) an earlier read can cache reconstructed pages from a
     # transient window — e.g. right after a WhatsApp Desktop update's checkpoint —
