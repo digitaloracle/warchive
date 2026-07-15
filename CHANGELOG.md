@@ -2,6 +2,27 @@
 
 All notable changes to `warchive`. Dates are absolute.
 
+## 2026-07-15 — Fix: mirror stranded at 0 messages after a WhatsApp update
+
+### Fixed
+
+- **Forced rebuilds now re-read the live source instead of a stale cache.**
+  `wa_search` caches the decrypted DB pages and the contacts/phone map in module
+  globals, re-reading only when the cache is `None`. In a long-running process
+  (the MCP server) an earlier read could cache a *transient* empty reconstruction
+  — the state the databases briefly pass through right after a WhatsApp Desktop
+  update restarts and checkpoints them. Every subsequent "forced" `refresh_cache`
+  then reused those poisoned pages and rebuilt the mirror to **0 messages**, while
+  a fresh process read the same files fine. `_build_mirror` now drops
+  `_cached_pages` and the phone-map caches at the start of each rebuild so it
+  decrypts and reconstructs from the current files. (The AES keys are kept — they
+  don't change and re-scanning process memory is slow.)
+- **A transient empty read can no longer clobber a good mirror.** If a rebuild
+  parses zero messages but a non-empty mirror already exists, `_build_mirror`
+  keeps the existing mirror and leaves the watermark unadvanced, so the mirror
+  stays "stale" and the next call retries once the source settles — self-healing
+  instead of persisting (and marking "fresh") an empty cache.
+
 ## 2026-06-11 — Review, cleanup, performance & features
 
 A full review of the project produced three tiers of work: housekeeping,
