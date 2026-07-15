@@ -1082,6 +1082,17 @@ def _source_watermark(session_dir):
     return json.dumps(parts, sort_keys=True)
 
 
+def _existing_mirror_count():
+    """Message count in the current on-disk mirror (0 if missing/unreadable)."""
+    try:
+        con = sqlite3.connect(_MIRROR_PATH)
+        n = con.execute("SELECT COUNT(*) FROM message").fetchone()[0]
+        con.close()
+        return n
+    except sqlite3.Error:
+        return 0
+
+
 def _mirror_is_fresh(session_dir):
     if not os.path.exists(_MIRROR_PATH):
         return False
@@ -1114,6 +1125,21 @@ def _refresh_fromme_cache(verbose=False):
 
 def _build_mirror(session_dir, verbose=False):
     """(Re)build the plaintext mirror from the encrypted source. Needs WhatsApp running."""
+    # A rebuild must re-read the LIVE encrypted source. In a long-running process
+    # (notably the MCP server) an earlier read can cache reconstructed pages from a
+    # transient window — e.g. right after a WhatsApp Desktop update's checkpoint —
+    # when genericStorage.db / contacts.db momentarily reconstruct to empty. Because
+    # _load_pages / _load_phone_map only re-read when their cache is None, reusing
+    # those poisoned caches makes every "forced" rebuild silently produce 0 rows.
+    # Drop the source-derived caches so we decrypt and reconstruct from the current
+    # files. (Keep _cached_key / _CONTACTS_KEY_ROW2: the keys don't change and a
+    # fresh memory scan is slow; _reconstruct_pages re-reads the files regardless.)
+    global _cached_pages, _cached_phone_map, _cached_phone_names, _cached_name_rows
+    _cached_pages       = None
+    _cached_phone_map   = None
+    _cached_phone_names = None
+    _cached_name_rows   = None
+
     # Resolve display names + phone map (decrypts contacts.db once).
     _load_phone_map(session_dir, verbose=verbose)
     display_map = dict(_contact_display_map())
@@ -1179,6 +1205,23 @@ def _build_mirror(session_dir, verbose=False):
             batch.clear(); fts_batch.clear()
     if batch:
         _msg_insert(batch); _fts_insert(fts_batch)
+
+    # Guard against a transient empty read clobbering good data. If this rebuild
+    # parsed zero messages but an existing mirror holds some, the live source was
+    # almost certainly caught mid-checkpoint (the exact failure that stranded the
+    # mirror at 0 after a WhatsApp update). Keep the existing mirror and do NOT
+    # update the watermark, so the mirror stays "stale" and the next call retries
+    # once the source settles — self-healing instead of persisting an empty cache.
+    if n == 0 and _existing_mirror_count() > 0:
+        con.close()
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        if verbose:
+            print("[mirror] rebuild parsed 0 messages; keeping existing non-empty "
+                  "mirror and leaving it stale to retry later", file=sys.stderr)
+        return
 
     pm = _cached_phone_map or {}
     pn = _cached_phone_names or {}
