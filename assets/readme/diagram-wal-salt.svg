@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="404" viewBox="0 0 1200 404"
+     role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="t">WAL salt and the data-loss bug</title>
+  <desc id="d">WhatsApp keeps the database in WAL mode. A WAL is not truncated on checkpoint — the header salt changes and new frames are written from the top, leaving stale frames in the tail. A frame belongs to the current generation only if its salt equals the WAL header salt. Replay must stop at the first frame whose salt does not match. If it does not, a stale commit frame clobbers live pages and truncates the database to a weeks-old snapshot, so recent messages vanish. warchive validates the salt and replays only the current generation.</desc>
+
+  <defs>
+    <clipPath id="c"><rect width="1200" height="404" rx="22"/></clipPath>
+    <linearGradient id="tail" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#171314"/>
+      <stop offset="1" stop-color="#171314" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+
+  <g clip-path="url(#c)" font-family="ui-monospace,'SFMono-Regular',Consolas,monospace">
+    <rect width="1200" height="404" fill="#0b0f10"/>
+
+    <text x="56" y="50" font-size="13" letter-spacing="3.5" fill="#22c35e" font-weight="600">WAL REPLAY</text>
+    <text x="56" y="86" font-size="26" font-weight="700" fill="#eef3f4"
+          font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" letter-spacing="-0.5">Stop at the first stale frame — or lose weeks of messages</text>
+
+    <!-- bracket labels -->
+    <g font-size="11.5">
+      <path d="M228 128 V120 H612 V128" fill="none" stroke="#1f5236" stroke-width="1.4"/>
+      <text x="420" y="114" text-anchor="middle" fill="#6f9a83">current generation · replay these</text>
+      <path d="M660 128 V120 H1044 V128" fill="none" stroke="#4a2b28" stroke-width="1.4"/>
+      <text x="852" y="114" text-anchor="middle" fill="#a76a64">stale tail · older generation · must NOT replay</text>
+    </g>
+
+    <!-- WAL header -->
+    <rect x="56" y="140" width="156" height="72" rx="9" fill="#0e2418" stroke="#22c35e" stroke-opacity="0.5"/>
+    <text x="72" y="166" font-size="12.5" fill="#7fdca6">WAL header</text>
+    <text x="72" y="187" font-size="12" fill="#dbeee2">salt = <tspan fill="#5fe08f" font-weight="700">S2</tspan></text>
+    <text x="72" y="204" font-size="10.5" fill="#4d8f68">header bytes 16:24</text>
+
+    <!-- current-generation frames (S2) -->
+    <g font-size="11">
+      <g>
+        <rect x="228" y="140" width="92" height="72" rx="8" fill="#102a1c" stroke="#1f5236"/>
+        <text x="274" y="172" text-anchor="middle" fill="#9fc7b1">frame</text>
+        <text x="274" y="190" text-anchor="middle" fill="#5fe08f">salt S2</text>
+      </g>
+      <g>
+        <rect x="324" y="140" width="92" height="72" rx="8" fill="#102a1c" stroke="#1f5236"/>
+        <text x="370" y="172" text-anchor="middle" fill="#9fc7b1">frame</text>
+        <text x="370" y="190" text-anchor="middle" fill="#5fe08f">salt S2</text>
+      </g>
+      <g>
+        <rect x="420" y="140" width="92" height="72" rx="8" fill="#102a1c" stroke="#1f5236"/>
+        <text x="466" y="172" text-anchor="middle" fill="#9fc7b1">frame</text>
+        <text x="466" y="190" text-anchor="middle" fill="#5fe08f">salt S2</text>
+      </g>
+      <g>
+        <rect x="516" y="140" width="92" height="72" rx="8" fill="#102a1c" stroke="#1f5236"/>
+        <text x="562" y="172" text-anchor="middle" fill="#9fc7b1">commit</text>
+        <text x="562" y="190" text-anchor="middle" fill="#5fe08f">salt S2</text>
+      </g>
+    </g>
+
+    <!-- STOP boundary -->
+    <line x1="636" y1="132" x2="636" y2="228" stroke="#22c35e" stroke-width="2" stroke-dasharray="5 4"/>
+    <circle cx="636" cy="132" r="4" fill="#22c35e"/>
+    <text x="636" y="248" text-anchor="middle" font-size="11.5" fill="#22c35e">replay stops here</text>
+    <text x="636" y="264" text-anchor="middle" font-size="10.5" fill="#4d8f68">first frame where salt ≠ header</text>
+
+    <!-- stale frames (S1) -->
+    <g font-size="11">
+      <g>
+        <rect x="660" y="140" width="92" height="72" rx="8" fill="#170f0e" stroke="#3f2320"/>
+        <text x="706" y="172" text-anchor="middle" fill="#7d5b57">commit</text>
+        <text x="706" y="190" text-anchor="middle" fill="#c76b62">salt S1</text>
+      </g>
+      <g>
+        <rect x="756" y="140" width="92" height="72" rx="8" fill="#170f0e" stroke="#3f2320"/>
+        <text x="802" y="172" text-anchor="middle" fill="#7d5b57">frame</text>
+        <text x="802" y="190" text-anchor="middle" fill="#c76b62">salt S1</text>
+      </g>
+      <g>
+        <rect x="852" y="140" width="92" height="72" rx="8" fill="#170f0e" stroke="#3f2320"/>
+        <text x="898" y="172" text-anchor="middle" fill="#7d5b57">frame</text>
+        <text x="898" y="190" text-anchor="middle" fill="#c76b62">salt S1</text>
+      </g>
+      <rect x="948" y="140" width="196" height="72" rx="8" fill="url(#tail)"/>
+      <text x="968" y="180" font-size="11" fill="#4a2b28">…older stale frames</text>
+    </g>
+
+    <!-- outcomes -->
+    <g font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+      <rect x="56" y="292" width="1088" height="44" rx="9" fill="#0c1512" stroke="#1d3a2b"/>
+      <text x="76" y="319" font-size="15" fill="#22c35e" font-family="ui-monospace,Consolas,monospace">✓</text>
+      <text x="102" y="319" font-size="14" fill="#cfe4d8"><tspan fill="#eef3f4" font-weight="600">warchive</tspan> validates the salt → replays only the current generation → recent messages stay intact.</text>
+
+      <rect x="56" y="344" width="1088" height="44" rx="9" fill="#140f0f" stroke="#3f2320"/>
+      <text x="76" y="371" font-size="15" fill="#e5534b" font-family="ui-monospace,Consolas,monospace">✕</text>
+      <text x="102" y="371" font-size="14" fill="#e6c4c0"><tspan fill="#f0b3ae" font-weight="600">Skip the check</tspan> → a stale commit clobbers live pages → the database truncates to a weeks-old snapshot.</text>
+    </g>
+  </g>
+</svg>

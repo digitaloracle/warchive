@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600"
+     role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="t">Two routes to the WhatsApp database key</title>
+  <desc id="d">Key recovery. Left: the full DPAPI-NG derivation chain, which is correct but blocked because GetOfflineDeviceUniqueID is only obtainable inside the UWP container. Right: the shortcut warchive uses — scan the running WhatsApp process memory, test each 32-byte window by decrypting page 1 and checking for the SQLite magic, recovering both database keys in about 60 to 90 seconds.</desc>
+
+  <defs>
+    <clipPath id="c"><rect width="1200" height="600" rx="22"/></clipPath>
+    <marker id="ar" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M1 1 L6 4 L1 7" fill="none" stroke="#3a474c" stroke-width="1.4"/>
+    </marker>
+    <marker id="arg" markerWidth="8" markerHeight="8" refX="4" refY="4" orient="auto">
+      <path d="M1 1 L6 4 L1 7" fill="none" stroke="#22c35e" stroke-width="1.4"/>
+    </marker>
+  </defs>
+
+  <g clip-path="url(#c)" font-family="ui-monospace,'SFMono-Regular',Consolas,monospace">
+    <rect width="1200" height="600" fill="#0b0f10"/>
+
+    <!-- header -->
+    <text x="56" y="52" font-size="13" letter-spacing="3.5" fill="#22c35e" font-weight="600">KEY RECOVERY</text>
+    <text x="56" y="88" font-size="27" font-weight="700" fill="#eef3f4"
+          font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" letter-spacing="-0.5">Two routes to the AES-256 database key</text>
+
+    <!-- ===================== LEFT PANEL: blocked chain ===================== -->
+    <g>
+      <rect x="56" y="112" width="520" height="452" rx="16" fill="#0e1315" stroke="#1b2427"/>
+      <text x="84" y="150" font-size="12" letter-spacing="2" fill="#7a878c">ROUTE&#160;A</text>
+      <text x="84" y="176" font-size="17" fill="#c9d2d5"
+            font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-weight="600">The full derivation chain</text>
+      <text x="84" y="198" font-size="12.5" fill="#e5534b">✕ can't be completed off-device</text>
+
+      <!-- connectors -->
+      <g stroke="#26333a" stroke-width="1.5" fill="none">
+        <path d="M100 250 V286" marker-end="url(#ar)"/>
+        <path d="M100 312 V348" marker-end="url(#ar)"/>
+      </g>
+      <g stroke="#3a2422" stroke-width="1.5" stroke-dasharray="4 4" fill="none">
+        <path d="M100 428 V462"/>
+        <path d="M100 490 V524"/>
+      </g>
+
+      <!-- step nodes -->
+      <g font-size="13.5">
+        <!-- 1 -->
+        <circle cx="100" cy="234" r="8" fill="#0b0f10" stroke="#3a474c"/>
+        <text x="128" y="230" fill="#d3dbde">Windows DPAPI-NG</text>
+        <text x="128" y="248" fill="#5f6c71" font-size="12">unlocks the session.db AES key</text>
+        <!-- 2 -->
+        <circle cx="100" cy="296" r="8" fill="#0b0f10" stroke="#3a474c"/>
+        <text x="128" y="292" fill="#d3dbde">decrypt session.db → clientKey</text>
+        <text x="128" y="310" fill="#5f6c71" font-size="12">48 bytes</text>
+        <!-- 3 -->
+        <circle cx="100" cy="358" r="8" fill="#0b0f10" stroke="#3a474c"/>
+        <text x="128" y="354" fill="#d3dbde">SHA1(clientKey) names the session dir</text>
+        <text x="128" y="372" fill="#5f6c71" font-size="12">…\sessions\&lt;SESSION_HASH&gt;\</text>
+
+        <!-- BLOCKED step -->
+        <rect x="84" y="392" width="468" height="48" rx="9" fill="#160f0e" stroke="#5c2b27"/>
+        <text x="102" y="414" font-size="14" fill="#e5534b">⛔</text>
+        <text x="130" y="411" fill="#f0b3ae">ODUID · GetOfflineDeviceUniqueID</text>
+        <text x="130" y="429" fill="#a76a64" font-size="12">only obtainable inside the app's UWP container</text>
+
+        <!-- greyed unreachable -->
+        <circle cx="100" cy="474" r="8" fill="#0b0f10" stroke="#2a3438"/>
+        <text x="128" y="478" fill="#55636a">PBKDF2 → nativeSettings.db key</text>
+        <circle cx="100" cy="536" r="8" fill="#0b0f10" stroke="#2a3438"/>
+        <text x="128" y="533" fill="#55636a">row 1 → genericStorage.db key (messages)</text>
+        <text x="128" y="550" fill="#3f4a50" font-size="12">row 2 → contacts.db key</text>
+      </g>
+    </g>
+
+    <!-- ===================== RIGHT PANEL: the shortcut ===================== -->
+    <g>
+      <rect x="624" y="112" width="520" height="452" rx="16" fill="#0c1512" stroke="#1d3a2b"/>
+      <text x="652" y="150" font-size="12" letter-spacing="2" fill="#22c35e">ROUTE&#160;B&#160;·&#160;WHAT&#160;WARCHIVE&#160;DOES</text>
+      <text x="652" y="176" font-size="17" fill="#eef3f4"
+            font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" font-weight="600">Recover the key from process memory</text>
+      <text x="652" y="198" font-size="12.5" fill="#22c35e">✓ one pass · ~60–90s · no admin rights</text>
+
+      <!-- connectors -->
+      <g stroke="#1f5236" stroke-width="1.5" fill="none">
+        <path d="M668 250 V286" marker-end="url(#arg)"/>
+        <path d="M668 328 V364" marker-end="url(#arg)"/>
+        <path d="M668 390 V426" marker-end="url(#arg)"/>
+      </g>
+
+      <g font-size="13.5">
+        <!-- 1 -->
+        <circle cx="668" cy="234" r="8" fill="#0c1512" stroke="#22c35e"/>
+        <text x="696" y="230" fill="#dfe7e9">Walk committed, readable memory regions</text>
+        <text x="696" y="248" fill="#5f7168" font-size="12">of the running WhatsApp process</text>
+        <!-- 2 : hex window motif -->
+        <circle cx="668" cy="296" r="8" fill="#0c1512" stroke="#22c35e"/>
+        <text x="696" y="292" fill="#dfe7e9">Test each 8-byte-aligned 32-byte window</text>
+        <g transform="translate(696 302)" font-size="11" letter-spacing="1.5">
+          <text x="0" y="12" fill="#3d4c45">…55 2b 84</text>
+          <rect x="62" y="0" width="196" height="17" rx="3" fill="#22c35e" fill-opacity="0.12" stroke="#22c35e" stroke-opacity="0.55"/>
+          <text x="70" y="12" fill="#5fe08f">a4 1c 77 e0 5b 92 3f d8 61</text>
+          <text x="266" y="12" fill="#3d4c45">0a ce…</text>
+        </g>
+        <!-- 3 -->
+        <circle cx="668" cy="374" r="8" fill="#0c1512" stroke="#22c35e"/>
+        <text x="696" y="370" fill="#dfe7e9">Decrypt page 1 of the target database</text>
+        <text x="696" y="388" fill="#5f7168" font-size="12">AES-256-OFB · entropy pre-filter skips non-keys</text>
+        <!-- 4 -->
+        <circle cx="668" cy="436" r="8" fill="#0c1512" stroke="#22c35e"/>
+        <text x="696" y="432" fill="#dfe7e9">Match the header magic</text>
+        <g transform="translate(696 442)">
+          <rect x="0" y="0" width="196" height="22" rx="5" fill="#0a0f11" stroke="#1f5236"/>
+          <text x="12" y="15" font-size="12.5" fill="#5fe08f">"SQLite format 3\0"</text>
+        </g>
+
+        <!-- result -->
+        <rect x="652" y="500" width="468" height="46" rx="10" fill="#0e2418" stroke="#22c35e" stroke-opacity="0.5"/>
+        <text x="672" y="521" font-size="14" fill="#22c35e">✓</text>
+        <text x="694" y="521" fill="#dbeee2">Both DB keys found</text>
+        <text x="694" y="538" fill="#6f9a83" font-size="12">message + contacts · cached to .env for instant reuse</text>
+      </g>
+    </g>
+  </g>
+</svg>
