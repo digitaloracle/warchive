@@ -1,6 +1,6 @@
 <p align="center">
-  <img src="assets/banner.png" width="480"
-       alt="warchive — a searchable, read-only archive of your own WhatsApp Desktop history">
+  <img src="assets/readme/hero.svg" width="100%"
+       alt="warchive — read your own WhatsApp Desktop history from the command line; no QR code, no linked device, decrypts read-only">
 </p>
 
 # warchive — read your own WhatsApp Desktop history from the command line
@@ -35,7 +35,7 @@ you and with WhatsApp's terms. Provided "as is", without warranty (see
 [LICENSE](LICENSE)). The license year/holder are placeholders — update them
 before publishing.
 
-## Features
+<p align="center"><img src="assets/readme/section-features.svg" width="100%" alt="Features"></p>
 
 - **Hybrid search** — lexical full-text (SQLite FTS5 + BM25, with Hebrew-aware
   normalization and prefix/suffix stemming) fused via Reciprocal Rank Fusion with
@@ -53,7 +53,7 @@ before publishing.
   under a second and works even when WhatsApp is closed.
 - **MCP server** (`wa_mcp.py`) for Claude Desktop, dependencies contained by uv.
 
-## Install (CLI)
+<p align="center"><img src="assets/readme/section-install.svg" width="100%" alt="Install"></p>
 
 Requires Python 3.10+ on Windows.
 
@@ -95,7 +95,7 @@ in `.env`. Every run after that is instant and works even if WhatsApp is closed.
 python wa_search.py --list-chats
 ```
 
-## Usage
+<p align="center"><img src="assets/readme/section-usage.svg" width="100%" alt="Usage"></p>
 
 ```powershell
 # Keyword search (BM25-ranked, Hebrew-aware)
@@ -137,7 +137,7 @@ Run `python wa_search.py -h` for all flags.
 > stays in lexical mode automatically. The MCP server bundles those extras, so
 > Claude Desktop always gets full hybrid search.
 
-## How it works (key recovery, salt, and decryption)
+<p align="center"><img src="assets/readme/section-how.svg" width="100%" alt="How it works"></p>
 
 WhatsApp for Windows is a UWP app. Its data lives under
 `…\Packages\5319275A.WhatsAppDesktop_…\LocalState\sessions\<SESSION_HASH>\`, where
@@ -174,6 +174,8 @@ An entropy pre-filter skips obvious non-keys (too many zero bytes / too few
 distinct bytes). Both the message-DB key and the contacts-DB key are found in a
 single pass in ~60–90 seconds, then cached to `.env`.
 
+<p align="center"><img src="assets/readme/diagram-key-recovery.svg" width="100%" alt="Two routes to the AES-256 database key: the full DPAPI-NG derivation chain, blocked because GetOfflineDeviceUniqueID is only obtainable inside the UWP container, versus the process-memory scan warchive uses to recover both keys in about 60 to 90 seconds"></p>
+
 ### 2. The page IV / nonce ("salt")
 
 Each 4096-byte page is encrypted independently. The per-page IV is:
@@ -187,6 +189,8 @@ page — effectively a per-page salt. **Page 1 is special:** bytes `0x10–0x17`
 SQLite header fields) are stored unencrypted, so after decrypting page 1 they must
 be restored from the ciphertext, and *only* for page 1 — applying that fixup to
 other pages corrupts their cell pointers.
+
+<p align="center"><img src="assets/readme/diagram-page-iv.svg" width="100%" alt="Per-page IV construction: the 4-byte little-endian page number concatenated with the last 12 bytes of the encrypted page, a per-page nonce stored in plaintext"></p>
 
 ### 3. The WAL salt (and a subtle data-loss bug)
 
@@ -203,6 +207,8 @@ clobber live pages and truncate the database to a weeks-old snapshot, so recent
 messages silently vanish. `warchive` validates the salt and only replays the current
 generation.
 
+<p align="center"><img src="assets/readme/diagram-wal-salt.svg" width="100%" alt="WAL replay must stop at the first frame whose salt does not match the WAL header salt; replaying stale frames from the tail clobbers live pages and truncates the database to a weeks-old snapshot"></p>
+
 ### 4. Reading and caching
 
 The decrypted pages are walked with a small custom SQLite B-tree reader (so the
@@ -214,7 +220,7 @@ mtime/size), so warm queries touch nothing encrypted and need no admin rights.
 Full details — B-tree layout, WAL reconstruction, LID/phone resolution, and the
 sender-direction extraction from LevelDB — are in **[DECRYPTION.md](DECRYPTION.md)**.
 
-## MCP mode (Claude Desktop)
+<p align="center"><img src="assets/readme/section-mcp.svg" width="100%" alt="MCP mode"></p>
 
 Claude Desktop runs skills/code in a sandbox that can't reach the running
 WhatsApp process. `wa_mcp.py` is an MCP server that runs as a normal host process
@@ -286,7 +292,7 @@ If no GPU-enabled `onnxruntime` is present, `--gpu`/`--directml` log a one-line
 notice and **fall back to CPU — nothing breaks**. `wa_status` reports the active
 providers.
 
-## Repository layout
+<p align="center"><img src="assets/readme/section-layout.svg" width="100%" alt="Repository layout"></p>
 
 | Path | What |
 |---|---|
