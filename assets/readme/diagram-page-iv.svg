@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360" viewBox="0 0 1200 360"
+     role="img" aria-labelledby="t d" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+  <title id="t">Per-page IV construction</title>
+  <desc id="d">Each 4096-byte page is encrypted independently. The IV is the 4-byte little-endian page number concatenated with the last 12 bytes of the encrypted page — a per-page nonce stored in plaintext at the tail. Page 1 is special: SQLite header bytes 0x10 to 0x17 are stored unencrypted and must be restored from the ciphertext after decrypting, and only for page 1.</desc>
+
+  <defs><clipPath id="c"><rect width="1200" height="360" rx="22"/></clipPath></defs>
+
+  <g clip-path="url(#c)" font-family="ui-monospace,'SFMono-Regular',Consolas,monospace">
+    <rect width="1200" height="360" fill="#0b0f10"/>
+
+    <text x="56" y="50" font-size="13" letter-spacing="3.5" fill="#22c35e" font-weight="600">PER-PAGE IV</text>
+    <text x="56" y="86" font-size="26" font-weight="700" fill="#eef3f4"
+          font-family="-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif" letter-spacing="-0.5">Every 4&#160;KB page decrypts with its own IV</text>
+
+    <!-- the encrypted page bar -->
+    <text x="56" y="128" font-size="12.5" fill="#7a878c">genericStorage.db page · 4096 bytes · AES-256-OFB</text>
+    <g>
+      <rect x="56" y="138" width="1088" height="54" rx="8" fill="#12181a" stroke="#232d30"/>
+      <!-- body hatch dots -->
+      <text x="80" y="171" font-size="12" fill="#39454a" letter-spacing="3">encrypted cell data …………………………………………………………………………………………………………………</text>
+      <!-- last-12-bytes tail -->
+      <rect x="1004" y="138" width="140" height="54" rx="8" fill="#0e2418" stroke="#22c35e" stroke-opacity="0.55"/>
+      <line x1="1004" y1="138" x2="1004" y2="192" stroke="#22c35e" stroke-opacity="0.4" stroke-dasharray="3 3"/>
+      <text x="1074" y="163" text-anchor="middle" font-size="11" fill="#5fe08f">12 bytes</text>
+      <text x="1074" y="180" text-anchor="middle" font-size="10.5" fill="#4d8f68">nonce</text>
+    </g>
+    <text x="1074" y="212" text-anchor="middle" font-size="11.5" fill="#6f9a83">plaintext tail</text>
+
+    <!-- connectors down to the IV -->
+    <g fill="none" stroke-width="1.5">
+      <path d="M1074 216 C1074 244, 812 232, 812 260" stroke="#1f5236"/>
+      <path d="M150 236 C150 250, 470 244, 470 260" stroke="#2f5a86"/>
+    </g>
+
+    <!-- page-number input -->
+    <rect x="56" y="212" width="188" height="26" rx="6" fill="#0d1620" stroke="#274a6b"/>
+    <text x="66" y="230" font-size="12.5"><tspan fill="#6ea8dd">page #</tspan> <tspan fill="#556770">→ 4-byte LE</tspan></text>
+
+    <!-- IV assembly -->
+    <text x="56" y="286" font-size="12.5" fill="#7a878c">IV = page-number ++ nonce · 16 bytes</text>
+    <g>
+      <!-- pageLE segment -->
+      <rect x="56" y="296" width="416" height="44" rx="8" fill="#0d1620" stroke="#274a6b"/>
+      <text x="264" y="316" text-anchor="middle" font-size="13" fill="#8fbfe8">4-byte LE page number</text>
+      <text x="264" y="332" text-anchor="middle" font-size="11" fill="#4f6474">bytes 0–3</text>
+      <!-- ++ -->
+      <text x="486" y="324" text-anchor="middle" font-size="16" fill="#5f6c71">++</text>
+      <!-- nonce segment -->
+      <rect x="500" y="296" width="644" height="44" rx="8" fill="#0e2418" stroke="#22c35e" stroke-opacity="0.55"/>
+      <text x="822" y="316" text-anchor="middle" font-size="13" fill="#7fdca6">last 12 bytes of the encrypted page</text>
+      <text x="822" y="332" text-anchor="middle" font-size="11" fill="#4d8f68">bytes 4–15 · per-page nonce</text>
+    </g>
+  </g>
+</svg>
